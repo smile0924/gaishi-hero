@@ -209,6 +209,7 @@ function key(k, dn, rep) {
 }
 
 const GM = { LV, END, sc, cam, reset, layout, update, view, down, move, up, key, get over() { return over }, exit() { clear(); held = null },
+  idle() { G.v = 6.6; [['s', -2.6, -7.6], ['s', 0, -7.9], ['s', 2.6, -7.6], ['p', -3.2, 5.6], ['b', 3.2, 6.4]].forEach(q => { const e = born(...q, 1); e.st = 'on' }) },
   start() { held = null; if (lv === 1 && !save.shot) { tip = document.createElement('div'); tip.className = 'tip top'; tip.textContent = '按住往後拉，放手彈出去'; KIT.$('fx').append(tip) } },
   brief: k => k === END ? { small: '沒有下班時間', t: '加班模式', go: '開始加班', dlg: [['gai', '蓋哥', 'working'], ['boss', '臭氣', 'escape']], rule: '妖怪一波比一波多，每七波來一隻魔王。看你能撞飛幾隻，三張客訴就下班。' } : { small: `第 ${k} 關`, t: LV[k - 1].t, go: '彈出去', dlg: LV[k - 1].d, rule: LV[k - 1].r },
   test: { set bot(v) { bot = v; plan = null; aim = null }, launch, get s() { return { lv, t, over, win, slips, n, w, W, shots, combo, bestC, charge, ultT, m: n, end: win ? 'win' : 'lose', on: KIT.games.shot.on, u: G.u, v: G.v, y: +speed().toFixed(1), E: E.map(e => [e.ty, +e.u.toFixed(1), +e.v.toFixed(1), e.hp, e.st]), aim: !!aim, land } }, set charge(v) { charge = v }, set slips(v) { slips = v; show() }, wave(k) { E.forEach(e => e.o.visible = false); E = []; queue = []; w = k - 1; wave() }, kill() { w = W; queue = []; E.forEach(e => e.o.visible = false); E = [] }, fast(s) { const f = KIT.quiet; KIT.quiet = true; for (let i = 0; i < s * 60 && !over; i++) update(1 / 60); KIT.quiet = f; show() },

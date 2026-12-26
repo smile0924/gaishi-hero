@@ -291,16 +291,20 @@ function pick2(id) {
   picked = id; show('pick'); const cell = (n, cls, off, lab, txt, st, al) => `<button data-d="${n}" ${off ? 'disabled' : ''} class="${cls}" aria-label="${al}"><i>${lab}</i>${txt}<span class="st">${st}</span></button>`;
   if (id === 'hole') { const o = openTo(); $('pt').textContent = '蓋哥守洞口'; $('pp').textContent = '點哪個洞，蓋哥就跳過去蓋住。'; $('start').textContent = save.star[7] ? '再上一天班' : o === 1 ? '開始上班' : `上班第 ${o} 天：${DAYS[o].t}`; START = () => brief(save.star[7] ? 7 : openTo());
     $('days').className = 'g8'; $('days').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map(d => cell(d, d === o && !save.star[7] ? 'now' : '', d < 8 && d > o, d < 8 ? d : '加', d < 8 ? DN[d - 1] : '加班', d < 8 ? stars(save.star[d] || 0) : save.best[8] ? save.best[8].toLocaleString() : '', d < 8 ? '第 ' + d + ' 天 ' + DAYS[d].t : '加班模式')).join('') }
-  else { const { LV: L, END } = KIT.games.shot, S = save.shot || {}; let o = 1; while (o < L.length && S[o]) o++; const all = S[L.length], b = save.best.shot; $('pt').textContent = '蓋哥大彈射'; $('pp').textContent = '往後拉、放手，把妖怪撞飛。'; $('start').textContent = all ? '挑戰加班模式' : o === 1 ? '開始彈射' : `第 ${o} 關：${L[o - 1].t}`; START = () => open('shot', all ? END : o);
+  else { const { LV: L, END } = KIT.games.shot, S = save.shot || {}; let o = 1; while (o < L.length && S[o]) o++; const all = S[L.length], b = save.best.shot; $('pt').textContent = '蓋哥大彈射'; $('pp').textContent = '往後拉、放手，把妖怪撞飛。'; $('start').textContent = all ? '挑戰加班模式' : o === 1 ? '開始彈射' : `第 ${o} 關：${L[o - 1].t}`; START = () => open('shot', all ? END : o); stage('shot', all ? END : o); mini.idle(); /* 選關時背景就是這款自己的巷子 */
     $('days').className = 'g6'; $('days').innerHTML = L.map((l, i) => cell(i + 1, i + 1 === o && !all ? 'now' : '', i + 1 > o, i + 1, l.s, stars(S[i + 1] || 0), '第 ' + (i + 1) + ' 關 ' + l.t)).join('') + cell(END, '', false, '加', '加班', b ? b + ' 隻' : '', '加班模式') }
 }
 let BGO, R1, R2;
 const dlgHtml = L => L.map(([p, n, k]) => `<div><img alt="${n}" src="${face(p)}"><p><small>${n}</small>${VOICE_T[k] || k}</p></div>`).join('');
-// 打開一款小遊戲：先出說明，按下按鈕才開始
+// 切到某款小遊戲的場景，還沒開始玩
 const slipText = (s = '客訴') => [...$('slips').children].forEach(e => { e.innerHTML = s[0] + '<br>' + s[1]; e.classList.remove('on') });
-function open(id, arg) {
+function stage(id, arg) {
   wake(); reset(8); bot = false; if (mini && mini !== KIT.games[id] && mini.exit) mini.exit(); mini = KIT.games[id]; mode = 'mini'; mini.on = false; mini.arg = arg; vcam = mini.cam; mini.sc.add(PG); parts.forEach(q => q.visible = false); $('slips').hidden = $('bar').hidden = true; slipText(mini.slip); $('cb').hidden = true; $('sc').textContent = $('clk').textContent = ''; shake = 0;
-  mini.reset(arg); mini.layout(); const b = mini.brief(arg); show('brief'); $('bt').innerHTML = `<small>${b.small}</small>${b.t}`; $('bd').innerHTML = dlgHtml(b.dlg); $('br').textContent = b.rule; $('bgo').textContent = b.go; $('bgo').focus({ preventScroll: true }); BGO = () => { mini.on = true; paused = false; prev = performance.now(); show(null); SFX.tick(); mini.start && mini.start() }; const m = mini; setTimeout(() => mode === 'mini' && mini === m && !mini.on && voice(b.dlg[0][2], 1), 250);
+  mini.reset(arg); mini.layout();
+}
+// 打開一款小遊戲：先出說明，按下按鈕才開始
+function open(id, arg) {
+  stage(id, arg); const b = mini.brief(arg); show('brief'); $('bt').innerHTML = `<small>${b.small}</small>${b.t}`; $('bd').innerHTML = dlgHtml(b.dlg); $('br').textContent = b.rule; $('bgo').textContent = b.go; $('bgo').focus({ preventScroll: true }); BGO = () => { mini.on = true; paused = false; prev = performance.now(); show(null); SFX.tick(); mini.start && mini.start() }; const m = mini; setTimeout(() => mode === 'mini' && mini === m && !mini.on && voice(b.dlg[0][2], 1), 250);
 }
 // 結算畫面，四款遊戲共用
 function result(o) {
