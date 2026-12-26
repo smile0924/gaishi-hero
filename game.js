@@ -47,13 +47,13 @@ const SFX = {
 function voice(k, force) { if (!ac || quiet || !vb[k] || save.mute) return; const t = ac.currentTime; if (!force && t < lastV) return; if (vsrc) try { vsrc.stop() } catch (e) {} const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = vb[k]; g.gain.value = 1.5; s.connect(g); g.connect(out); s.start(); vsrc = s; lastV = t + vb[k].duration + 1.2; mus.gain.setTargetAtTime(.2, t, .05); mus.gain.setTargetAtTime(.5, t + vb[k].duration, .2) }
 // 背景音樂：四小節循環
 let step = 0, nextT = 0; const BASS = [36, 36, 33, 33, 29, 29, 31, 31], CH = [[60, 64, 67, 71], [57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 65]], MEL = '7..5..4.5...4...2..4..5.4...2...0..2..4.5..7...9..7..5.4.2.....', SC = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16], hz = n => 440 * Math.pow(2, (n - 69) / 12);
-setInterval(() => { if (!ac || ac.state !== 'running' || mode !== 'play' || paused || document.hidden) { nextT = 0; return } if (!nextT) nextT = ac.currentTime + .06; while (nextT < ac.currentTime + .18) { const at = nextT - ac.currentTime, s = step % 64, b = s >> 4, q = s % 16, o = { bus: mus, at }; if (q % 4 === 0) tone(110, .12, .5, { ...o, to: 45 }); if (q % 8 === 4) hiss(.11, .22, 1900, o); if (q % 2 === 0) hiss(.03, .09, 7500, o); if ([0, 3, 6, 10, 12].includes(q)) tone(hz(BASS[b * 2 + (q > 7 ? 1 : 0)]), .2, .34, { ...o, w: 'triangle' }); if ([2, 6, 11, 14].includes(q)) CH[b].forEach(n => tone(hz(n), .14, .055, { ...o, w: 'triangle' })); const m = MEL[s] || '.'; if (m !== '.') tone(hz(72 + SC[+m]), .26, .085, { ...o, w: 'square' }); nextT += 60 / (112 + Math.min(28, heat * 26)) / 4; step++ } }, 50);
+setInterval(() => { if (!ac || ac.state !== 'running' || !(mode === 'play' || (mode === 'mini' && mini.on)) || paused || document.hidden) { nextT = 0; return } if (!nextT) nextT = ac.currentTime + .06; while (nextT < ac.currentTime + .18) { const at = nextT - ac.currentTime, s = step % 64, b = s >> 4, q = s % 16, o = { bus: mus, at }; if (q % 4 === 0) tone(110, .12, .5, { ...o, to: 45 }); if (q % 8 === 4) hiss(.11, .22, 1900, o); if (q % 2 === 0) hiss(.03, .09, 7500, o); if ([0, 3, 6, 10, 12].includes(q)) tone(hz(BASS[b * 2 + (q > 7 ? 1 : 0)]), .2, .34, { ...o, w: 'triangle' }); if ([2, 6, 11, 14].includes(q)) CH[b].forEach(n => tone(hz(n), .14, .055, { ...o, w: 'triangle' })); const m = MEL[s] || '.'; if (m !== '.') tone(hz(72 + SC[+m]), .26, .085, { ...o, w: 'square' }); nextT += 60 / (112 + Math.min(28, heat * 26)) / 4; step++ } }, 50);
 
 /* ================= 畫面 ================= */
 let ren; try { ren = new V.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' }) } catch (e) { $('load').textContent = '這台裝置的瀏覽器沒有開啟 3D 繪圖（WebGL），無法遊玩。'; throw e }
 ren.outputEncoding = V.sRGBEncoding; ren.shadowMap.enabled = true; ren.shadowMap.type = V.PCFShadowMap; $('stage').append(ren.domElement);
 const sc = new V.Scene(), cam = new V.PerspectiveCamera(24, 1, 1, 160);
-const shine = () => { const e = new V.Scene(); e.background = C('#c9cfcf'); const p = (c, i, x, y, z, w, h) => { const m = new V.Mesh(new V.PlaneGeometry(w, h), new V.MeshBasicMaterial({ color: C(c).multiplyScalar(i), side: 2 })); m.position.set(x, y, z); m.lookAt(0, 0, 0); e.add(m) }; p('#fff', 6, -5, 9, 7, 6, 4); p('#e0eaeb', 4, 9, 4, 3, 3, 6); p('#e3e9ea', 2.4, -9, 1, 2, 3, 6); p('#484e53', 1, 0, -9, 0, 18, 18); const g = new V.PMREMGenerator(ren); sc.environment = g.fromScene(e, .03).texture }; shine(); ren.domElement.addEventListener('webglcontextrestored', shine); // 手機收回繪圖資源後要重建金屬反光
+const shine = () => { const e = new V.Scene(); e.background = C('#c9cfcf'); const p = (c, i, x, y, z, w, h) => { const m = new V.Mesh(new V.PlaneGeometry(w, h), new V.MeshBasicMaterial({ color: C(c).multiplyScalar(i), side: 2 })); m.position.set(x, y, z); m.lookAt(0, 0, 0); e.add(m) }; p('#fff', 6, -5, 9, 7, 6, 4); p('#e0eaeb', 4, 9, 4, 3, 3, 6); p('#e3e9ea', 2.4, -9, 1, 2, 3, 6); p('#484e53', 1, 0, -9, 0, 18, 18); const g = new V.PMREMGenerator(ren); sc.environment = g.fromScene(e, .03).texture }; shine(); ren.domElement.addEventListener('webglcontextrestored', () => { shine(); for (const g of Object.values(KIT.games)) g.sc.environment = sc.environment }); // 手機收回繪圖資源後要重建金屬反光
 const hemi = new V.HemisphereLight(0xffffff, 0xffffff, 1), key = new V.DirectionalLight(0xffffff, 2), front = new V.DirectionalLight(C('#f2f9f9'), .16); sc.add(hemi, key, key.target, front);
 front.position.set(3, -2, 12); key.position.set(-6, 13, 11); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -14, right: 14, top: 9, bottom: -9, near: 2, far: 40 }); key.shadow.bias = -.0006; key.shadow.normalBias = .03;
 const st = ART.street(), U = st.u; sc.add(st);
@@ -62,20 +62,20 @@ const gai = ART.makeGai(), boss = ART.cone(), seals = HX.map(x => { const s = AR
 const petals = (() => { const N = 90, g = new V.BufferGeometry(), a = new Float32Array(N * 3); g.setAttribute('position', new V.BufferAttribute(a, 3)); const mk = f => ART.tex(64, 64, f), p1 = mk(c => { c.fillStyle = '#fff'; c.beginPath(); c.ellipse(32, 32, 26, 15, .7, 0, 7); c.fill() }), p2 = mk(c => { const r = c.createRadialGradient(32, 32, 0, 32, 32, 30); r.addColorStop(0, '#fff'); r.addColorStop(.6, 'rgba(255,255,255,.9)'); r.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = r; c.beginPath(); c.arc(32, 32, 24, 0, 7); c.fill() }); const m = new V.PointsMaterial({ size: .4, map: p1, alphaTest: .45 }), p = new V.Points(g, m); p.frustumCulled = false; sc.add(p); return { up(t, snow) { m.map = snow ? p2 : p1; m.color.copy(C(snow ? '#ffffff' : '#f4fafb')); m.size = snow ? .34 : .4; for (let i = 0; i < N; i++) { const s = snow ? 1.5 : .8 + hs(i) * .6, y = 13 - ((t * s + hs(i + 7) * 13) % 13); a[i * 3] = (hs(i + 20) - .5) * 28 + Math.sin(t * .8 + i) * .8 + (snow ? 0 : (13 - y) * .25); a[i * 3 + 1] = y; a[i * 3 + 2] = -6 + hs(i + 40) * 7 } g.attributes.position.needsUpdate = true } } })();
 // 煙塵、碎片
 const ptex = ART.tex(64, 64, c => { const r = c.createRadialGradient(32, 32, 0, 32, 32, 31); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.7, 'rgba(255,255,255,.85)'); r.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = r; c.fillRect(0, 0, 64, 64) });
-const parts = [...Array(70)].map(() => { const s = new V.Sprite(new V.SpriteMaterial({ map: ptex, transparent: true, depthWrite: false })); s.visible = false; s.life = 0; sc.add(s); return s }); let pi = 0;
-function burst(x, y, n, col, o = {}) { if (quiet) return; for (let i = 0; i < n; i++) { const s = parts[pi++ % 70], a = o.ring ? (i / n) * PI * 2 : rnd(PI * 2), v = rnd(.5, 1) * (o.v || 3); s.visible = true; s.max = s.life = rnd(.6, 1) * (o.life || .5); s.sz = (o.s || .5) * rnd(.6, 1.2); s.material.color.copy(C(Array.isArray(col) ? pick(col) : col)); s.position.set(x + (o.ring ? Math.cos(a) * R : 0), y, o.ring ? Math.sin(a) * R + .1 : .9); s.v = o.ring ? [Math.cos(a) * v, rnd(.4, 1.4), Math.sin(a) * v * .5] : [Math.cos(a) * v, Math.sin(a) * v + (o.up || 0), rnd(1)]; s.g = o.g || 0; s.op = o.op || .9 } }
+const PG = new V.Group(); sc.add(PG); const parts = [...Array(70)].map(() => { const s = new V.Sprite(new V.SpriteMaterial({ map: ptex, transparent: true, depthWrite: false })); s.visible = false; s.life = 0; PG.add(s); return s }); let pi = 0;
+function burst(x, y, n, col, o = {}) { if (quiet) return; for (let i = 0; i < n; i++) { const s = parts[pi++ % 70], a = o.ring ? (i / n) * PI * 2 : rnd(PI * 2), v = rnd(.5, 1) * (o.v || 3); s.visible = true; s.max = s.life = rnd(.6, 1) * (o.life || .5); s.sz = (o.s || .5) * rnd(.6, 1.2); s.material.color.copy(C(Array.isArray(col) ? pick(col) : col)); s.position.set(x + (o.ring ? Math.cos(a) * R : 0), y, (o.ring ? Math.sin(a) * R + .1 : .9) + (o.z || 0)); s.v = o.ring ? [Math.cos(a) * v, rnd(.4, 1.4), Math.sin(a) * v * .5] : [Math.cos(a) * v, Math.sin(a) * v + (o.up || 0), rnd(1)]; s.g = o.g || 0; s.op = o.op || .9 } }
 
 let qual = 1, slowN = 0, slowT = 0; // 跑不順時自動降低解析度
 const watch = dt => { if (!dt || dt > .2) return; slowT += dt; if (++slowN < 50) return; const a = slowT / slowN; slowN = slowT = 0; if (a > .026 && qual > .5) { qual = Math.max(.5, qual * .82); layout() } };
 let edge = 6.5, depth = 8, Hh = 13, Fst = .5, asp = 1; const PV = new V.Vector3();
 function layout() {
   const w = innerWidth, h = innerHeight; asp = w / h; ren.setPixelRatio(Math.min(devicePixelRatio || 1, w * h > 1.4e6 ? 1.5 : 2) * qual); ren.setSize(w, h, false); cam.aspect = asp; Hh = Math.max(h < 430 ? 11.4 : 13.4, 11.7 / asp); cam.updateProjectionMatrix();
-  edge = Hh * asp / 2; const f = asp < .8 ? .47 : .52; Fst = f; depth = Math.max(4.4, (1 - f) * Hh - 1.7); U.waters.forEach(q => q.position.y = -depth);
+  edge = Hh * asp / 2; const f = asp < .8 ? .47 : .52; Fst = f; depth = Math.max(4.4, (1 - f) * Hh - 1.7); U.waters.forEach(q => q.position.y = -depth); if (mini && mini.layout) mini.layout();
 }
-let camF = .5, shake = 0, camX = 0;
+let camF = .5, shake = 0, camX = 0, mini = null, vcam = cam; // mini：正在玩的小遊戲（相親、跑酷、疊槓片）
 function camera(dt) { const f = mode === 'title' ? (asp < .8 ? .43 : .5) : Fst; camF = mix(camF, f, 1 - Math.exp(-dt * 5)); camX = mix(camX, calm ? 0 : gai.position.x * .07, 1 - Math.exp(-dt * 4)); const d = Hh / 2 / Math.tan(12 * PI / 180), e = 9.5 * PI / 180, y = (camF - .5) * Hh, s = calm ? 0 : shake; cam.position.set(camX + rnd(-s, s), y + d * Math.sin(e) + rnd(-s, s), d * Math.cos(e)); cam.lookAt(camX * .6, y, 0); shake = Math.max(0, shake - dt * 1.4) }
 addEventListener('resize', layout);
-const proj = (x, y, z = .5) => { PV.set(x, y, z).project(cam); return [(PV.x + 1) / 2 * innerWidth, (1 - PV.y) / 2 * innerHeight] };
+const proj = (x, y, z = .5) => { PV.set(x, y, z).project(vcam); return [(PV.x + 1) / 2 * innerWidth, (1 - PV.y) / 2 * innerHeight] };
 
 let theme = ART.THEME[1];
 function paint(d) {
@@ -86,10 +86,10 @@ function paint(d) {
 
 /* ================= 飄字 ================= */
 const fx = $('fx');
-function pop(x, y, s, c = '') { if (quiet || mode === 'title') return; const e = document.createElement('div'), b = document.createElement('b'), [px, py] = proj(x, y); e.className = 'pop ' + c; b.textContent = s; e.append(b); fx.append(e); const w = b.offsetWidth / 2 + 8; e.style.transform = `translate(${cl(px, w, innerWidth - w)}px,${py}px)`; setTimeout(() => e.remove(), 880) }
+function pop(x, y, s, c = '', z) { if (quiet || mode === 'title') return; const e = document.createElement('div'), b = document.createElement('b'), [px, py] = proj(x, y, z); e.className = 'pop ' + c; b.textContent = s; e.append(b); fx.append(e); const w = b.offsetWidth / 2 + 8; e.style.transform = `translate(${cl(px, w, innerWidth - w)}px,${py}px)`; setTimeout(() => e.remove(), 880) }
 let bub = null;
 function say(o, s, d = 1.3, dy = 1.7) { if (quiet || mode === 'title') return; if (bub) bub.e.remove(); const e = document.createElement('div'), b = document.createElement('b'); e.className = 'say'; b.textContent = s; e.append(b); fx.append(e); bub = { e, o, dy, t: d }; moveBub(0) }
-function moveBub(dt) { if (!bub) return; bub.t -= dt; if (bub.t <= 0 || !bub.o.visible) { bub.e.remove(); bub = null; return } const [x, y] = proj(bub.o.position.x, Math.max(-depth + 1, bub.o.position.y) + bub.dy), w = bub.e.firstChild.offsetWidth / 2 + 8; bub.e.style.transform = `translate(${cl(x, w, innerWidth - w)}px,${Math.max(y, 130)}px)` }
+function moveBub(dt) { if (!bub) return; bub.t -= dt; if (bub.t <= 0 || !bub.o.visible) { bub.e.remove(); bub = null; return } const p = bub.o.position, [x, y] = mode === 'mini' ? proj(p.x, p.y + bub.dy, p.z) : proj(p.x, Math.max(-depth + 1, p.y) + bub.dy), w = bub.e.firstChild.offsetWidth / 2 + 8; bub.e.style.transform = `translate(${cl(x, w, innerWidth - w)}px,${Math.max(y, 130)}px)` }
 const line = (o, k, dy, d) => { say(o, VOICE_T[k], d, dy); voice(k) };
 const VOICE_T = { hire: '明天可以來上班嗎？', working: '我已經在上班了', escape: '兄弟們，今晚我們逃出去！', what: '有事嗎？', onlyme: '這裡沒有出口，只有我', rubber: '是膠條', sleep: '算了，回去睡覺', night: '晚安', kg100: '我一百公斤！', notrain: '我不練', match: '我們合得來嗎？', try: '試試看', fit: '恭喜兩位，非常密合！', safe: '好有安全感', ten: '今天我要讓十個人滑倒！', go: '加油', grip: '止滑花紋', sorry: '不好意思', quit: '我不幹了！', ah: '啊！', out: '我～要～出～去～', appt: '有預約嗎？', cars: '我每天被車壓', poor: '你比較可憐', fox: '小狐狸，這塊蓋子替你擋風雪', iam: '我是那塊蓋子', brand: '王發鑄鐵蓋，蓋世英雄' };
 
@@ -240,6 +240,9 @@ function update(dt) {
   for (const e of E) if (!e.dead) e.up(dt); E = E.filter(e => !e.dead);
   if (ending === 1 && !E.some(e => e.dir || e.kind || e.st)) { ending = 2; endT = 0; if (!quiet && mode === 'play') { line(gai, 'working', 1.6, 2); SFX.win() } }
 }
+function partsUp(dt) {
+  for (const s of parts) if (s.visible) { s.life -= dt; if (s.life <= 0) { s.visible = false; continue } s.v[1] -= s.g * dt; s.position.x += s.v[0] * dt; s.position.y += s.v[1] * dt; s.position.z += s.v[2] * dt; const q = s.life / s.max; s.scale.setScalar(s.sz * (1.5 - q * .6)); s.material.opacity = s.op * Math.min(1, q * 1.6) }
+}
 function visual(dt) {
   clock += dt; const p = L.p, a = HX[L.from], b = HX[L.to], d = Math.sign(L.to - L.from), k = L.mv ? sm(p) : 1; let y = 0, rz = 0;
   if (L.mv) { y = Math.sin(p * PI) * (d ? 1.25 : .8); rz = -d * PI * 2 * k } L.sv += (-L.sq * 420 - L.sv * 22) * dt; L.sq = cl(L.sq + L.sv * dt, -.4, .3); L.kick *= Math.exp(-dt * 10); L.wince -= dt;
@@ -249,13 +252,14 @@ function visual(dt) {
   boss.mad = Math.max(0, (boss.mad || 0) - dt); boss.scale.set(.82, .82 * (1 + Math.sin(clock * 3) * .015), .82); boss.rotation.z = boss.mad > 0 ? Math.sin(clock * 40) * .06 : 0; look(boss.F, cl((gai.position.x + 1.75) * 9, -30, 30), 22, boss.mad > 0 ? -85 : -35, boss.mad > 0 ? .5 : -.05, 0, boss.mad > 0 ? 1.4 : .1);
   seals.forEach((s, i) => { s.visible = shield[i] > 0 && !(L.at === i && !L.mv); if (s.visible) { look(s.F, Math.sin(clock * 2) * 20, 0, -50, -.1, 0, .5); s.scale.setScalar(shield[i] < 1.6 ? .97 + .05 * Math.sin(clock * 26) : 1) } });
   U.halo.forEach((h, i) => { h.hot = (h.hot || 0) - dt; if (h.hot <= 0) h.material.opacity = Math.max(0, h.material.opacity - dt * 4) });
-  for (const s of parts) if (s.visible) { s.life -= dt; if (s.life <= 0) { s.visible = false; continue } s.v[1] -= s.g * dt; s.position.x += s.v[0] * dt; s.position.y += s.v[1] * dt; s.position.z += s.v[2] * dt; const q = s.life / s.max; s.scale.setScalar(s.sz * (1.5 - q * .6)); s.material.opacity = s.op * Math.min(1, q * 1.6) }
+  partsUp(dt);
   U.waters.forEach((w, i) => w.position.y = -depth + Math.sin(clock * 2 + i * 2) * .06); petals.up(calm ? 3 : clock, theme.snow); camera(dt); moveBub(dt);
   for (const k of ['l', 'r']) { const w = $('w' + k), v = mode === 'play' ? warnT[k] : 0; w.classList.toggle('on', !!v); w.classList.toggle('car', v === 2); if (v) { w.textContent = k === 'l' ? (v === 2 ? '車 →' : '行人 →') : (v === 2 ? '← 車' : '← 行人'); w.style.top = proj(0, 1.5)[1] + 'px' } }
 }
 let prev = 0, clkS = '';
 function frame(now) {
   requestAnimationFrame(frame); const raw = Math.max(0, (now - prev) / 1000 || 0), dt = Math.min(.05, raw); /* 時間戳可能比 prev 早，不能讓時間倒流 */ prev = now; if (document.hidden) return; watch(raw);
+  if (mode === 'mini') { const d = paused ? 0 : dt; if (d && mini.on) mini.update(d); mini.view(d); partsUp(d); moveBub(d); shake = Math.max(0, shake - d * 1.4); ren.render(mini.sc, mini.cam); return }
   if (!paused && (mode === 'play' || mode === 'title')) { if (freeze > 0) freeze -= dt; else { let q = dt * (ending === 3 ? .35 : 1); update(q) } if (ending >= 2) { endT += dt; if (endT > (ending === 3 ? 1.5 : 2.1) && mode === 'play') finish() } if (mode === 'title' && T > 60) reset(8) }
   visual(paused ? 0 : dt); hint(); if (mode === 'play') tickClock(); ren.render(sc, cam);
 }
@@ -266,45 +270,94 @@ let hn = null; function hint() { const r = mode === 'play' && !paused && day < 8
 
 /* ================= 流程 ================= */
 function reset(d) { E.forEach(e => e.dead || drop(e.o)); E = []; RES = []; AVO = []; T = 0; day = d; cfg = DAYS[d]; score = combo = maxC = bad = ending = endT = heat = freeze = 0; tally = {}; hits = []; lastBark = -9; script = cfg.first.slice(); nextSpawn = 0; shield.fill(0); Object.assign(L, { at: 1, to: 1, from: 1, p: 1, mv: false, q: null, pin: 0, sq: 0, sv: 0, kick: 0, wince: 0 }); fx.textContent = ''; bub = hn = null; clkS = ''; paused = false }
-const show = id => { for (const p of ['title', 'brief', 'pause', 'result']) $(p).hidden = p !== id; $('hud').hidden = !(id === null || id === 'pause') };
+const show = id => { for (const p of ['title', 'pick', 'brief', 'pause', 'result']) $(p).hidden = p !== id; $('hud').hidden = !(id === null || id === 'pause') };
 const STAR = '<svg viewBox="0 0 24 24" class="CLS"><path d="M12 1.8l3.1 6.6 7.1.9-5.2 5 1.3 7.2L12 18l-6.3 3.5L7 14.3l-5.2-5 7.1-.9z"/></svg>', stars = n => [0, 1, 2].map(i => STAR.replace('CLS', i < n ? 'y' : '')).join('');
 const openTo = () => { let d = 1; while (d < 7 && save.star[d]) d++; return d };
+// 首頁：選遊戲。背景是蓋哥自己在守洞
+const HUB = [
+  { id: 'hole', p: 'gai', t: '蓋哥守洞口', d: '三個洞，只有一塊蓋子', rec: () => { const n = [1, 2, 3, 4, 5, 6, 7].reduce((a, d) => a + (save.star[d] || 0), 0); return n && `★ ${n}／21` }, go: () => pick2('hole') },
+  { id: 'pair', p: 'ring', t: '蓋哥相親配對', d: '幫每塊蓋子找到對的框', rec: () => { const n = Object.values(save.pair || {}).reduce((a, b) => a + b, 0); return n && `★ ${n}／30` }, go: () => pick2('pair') },
+  { id: 'run', p: 'banana', t: '蓋哥街頭跑酷', d: '跳過香蕉皮，看滾多遠', rec: () => save.best.run && `最遠 ${save.best.run.toLocaleString()} 公尺`, go: () => open('run') },
+  { id: 'stack', p: 'p100', t: '健身房疊槓片', d: '抓準時機，看能疊多高', rec: () => save.best.stack && `最高 ${save.best.stack} 層`, go: () => open('stack') },
+];
 function home() {
-  const o = openTo(); reset(8); mode = 'title'; bot = true; script = []; cfg = { ...DAYS[8], pool: [['smell', 1.3, 0], ['person', .8, 0], ['banana', .3, 6], ['plate', .4, 5], ['ring', .1, 15], ['boss', .2, 18]], gap: [1.5, 1.3] }; paint(save.star[7] ? 8 : o); gai.wear(1); show('title'); $('start').textContent = save.star[7] ? '再上一天班' : o === 1 ? '開始上班' : `上班第 ${o} 天：${DAYS[o].t}`;
-  $('days').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map(d => `<button data-d="${d}" ${d < 8 && d > o ? 'disabled' : ''} class="${d === o && !save.star[7] ? 'now' : ''}" aria-label="${d < 8 ? '第 ' + d + ' 天 ' + DAYS[d].t : '加班模式'}"><i>${d < 8 ? d : '加'}</i>${d < 8 ? ['面試', '臭味', '健身房', '相親', '香蕉皮', '女鬼', '狐狸'][d - 1] : '加班'}<span class="st">${d < 8 ? stars(save.star[d] || 0) : save.best[8] ? save.best[8].toLocaleString() : ''}</span></button>`).join('');
+  if (mini) { mini.on = false; mini.exit && mini.exit(); mini = null } vcam = cam; sc.add(PG); parts.forEach(q => q.visible = false);
+  reset(8); mode = 'title'; bot = true; script = []; cfg = { ...DAYS[8], pool: [['smell', 1.3, 0], ['person', .8, 0], ['banana', .3, 6], ['plate', .4, 5], ['ring', .1, 15], ['boss', .2, 18]], gap: [1.5, 1.3] }; paint(save.star[7] ? 8 : openTo()); gai.wear(1); show('title');
+  $('games').innerHTML = HUB.map(g => `<button data-g="${g.id}"><img alt="" src="${face(g.p)}"><b>${g.t}</b><span>${g.d}</span><em>${g.rec() || '還沒玩過'}</em></button>`).join('');
+}
+const DN = ['面試', '臭味', '健身房', '相親', '香蕉皮', '女鬼', '狐狸'];
+let picked = 'hole', START;
+function pick2(id) {
+  picked = id; show('pick'); const cell = (n, cls, off, lab, txt, st, al) => `<button data-d="${n}" ${off ? 'disabled' : ''} class="${cls}" aria-label="${al}"><i>${lab}</i>${txt}<span class="st">${st}</span></button>`;
+  if (id === 'hole') { const o = openTo(); $('pt').textContent = '蓋哥守洞口'; $('pp').textContent = '點哪個洞，蓋哥就跳過去蓋住。'; $('start').textContent = save.star[7] ? '再上一天班' : o === 1 ? '開始上班' : `上班第 ${o} 天：${DAYS[o].t}`; START = () => brief(save.star[7] ? 7 : openTo());
+    $('days').className = 'g8'; $('days').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map(d => cell(d, d === o && !save.star[7] ? 'now' : '', d < 8 && d > o, d < 8 ? d : '加', d < 8 ? DN[d - 1] : '加班', d < 8 ? stars(save.star[d] || 0) : save.best[8] ? save.best[8].toLocaleString() : '', d < 8 ? '第 ' + d + ' 天 ' + DAYS[d].t : '加班模式')).join('') }
+  else { const L = KIT.games.pair.LV, S = save.pair || {}; let o = 1; while (o < L.length && S[o]) o++; const all = S[L.length]; $('pt').textContent = '蓋哥相親配對'; $('pp').textContent = '把蓋子拖到形狀、大小都對的人孔框上。'; $('start').textContent = all ? '再辦一場大型相親' : o === 1 ? '開始相親' : `第 ${o} 場：${L[o - 1].t}`; START = () => open('pair', all ? L.length : o);
+    $('days').className = 'g5'; $('days').innerHTML = L.map((l, i) => cell(i + 1, i + 1 === o && !all ? 'now' : '', i + 1 > o, i + 1, l.s, stars(S[i + 1] || 0), '第 ' + (i + 1) + ' 場 ' + l.t)).join('') }
+}
+let BGO, R1, R2;
+const dlgHtml = L => L.map(([p, n, k]) => `<div><img alt="${n}" src="${face(p)}"><p><small>${n}</small>${VOICE_T[k] || k}</p></div>`).join('');
+// 打開一款小遊戲：先出說明，按下按鈕才開始
+const slipText = (s = '客訴') => [...$('slips').children].forEach(e => { e.innerHTML = s[0] + '<br>' + s[1]; e.classList.remove('on') });
+function open(id, arg) {
+  wake(); reset(8); bot = false; if (mini && mini !== KIT.games[id] && mini.exit) mini.exit(); mini = KIT.games[id]; mode = 'mini'; mini.on = false; mini.arg = arg; vcam = mini.cam; mini.sc.add(PG); parts.forEach(q => q.visible = false); $('slips').hidden = $('bar').hidden = true; slipText(mini.slip); $('cb').hidden = true; $('sc').textContent = $('clk').textContent = ''; shake = 0;
+  mini.reset(arg); mini.layout(); const b = mini.brief(arg); show('brief'); $('bt').innerHTML = `<small>${b.small}</small>${b.t}`; $('bd').innerHTML = dlgHtml(b.dlg); $('br').textContent = b.rule; $('bgo').textContent = b.go; $('bgo').focus({ preventScroll: true }); BGO = () => { mini.on = true; paused = false; prev = performance.now(); show(null); SFX.tick(); mini.start && mini.start() }; const m = mini; setTimeout(() => mode === 'mini' && mini === m && !mini.on && voice(b.dlg[0][2], 1), 250);
+}
+// 結算畫面，四款遊戲共用
+function result(o) {
+  if (mini) mini.on = false; if (bub) { bub.e.remove(); bub = null } fx.querySelectorAll('.tip').forEach(e => e.remove()); show('result'); $('rt').textContent = o.t; $('big').hidden = o.stars === undefined; $('big').innerHTML = stars(o.stars || 0); $('pts').textContent = o.pts; const u = document.createElement('small'); u.textContent = o.unit || ''; $('pts').append(u); $('best').textContent = o.best || '';
+  $('tal').innerHTML = o.tal.map(q => `<span>${q[0]} <b>${q[1]}</b></span>`).join(''); $('r1').textContent = o.r1[0]; R1 = o.r1[1]; $('r2').hidden = !o.r2; if (o.r2) { $('r2').textContent = o.r2[0]; R2 = o.r2[1] } $('r1').focus({ preventScroll: true });
 }
 function brief(d) {
-  wake(); mode = 'brief'; reset(d); bot = false; paint(d); show('brief'); const c = DAYS[d]; $('bt').innerHTML = `<small>${d < 8 ? '試用期第 ' + d + ' 天' : '沒有下班時間'}</small>${c.t}`;
-  $('bd').innerHTML = c.dlg.map(([p, n, k]) => `<div><img alt="${n}" src="${face(p)}"><p><small>${n}</small>${VOICE_T[k]}</p></div>`).join(''); $('br').textContent = c.rule; $('bgo').focus({ preventScroll: true }); setTimeout(() => mode === 'brief' && voice(c.dlg[0][2], 1), 250);
+  wake(); if (mini) { mini.on = false; mini = null } vcam = cam; sc.add(PG); mode = 'brief'; BGO = play; $('bgo').textContent = '上工'; $('slips').hidden = $('bar').hidden = false; $('sc').className = ''; slipText(); reset(d); bot = false; paint(d); show('brief'); const c = DAYS[d]; $('bt').innerHTML = `<small>${d < 8 ? '試用期第 ' + d + ' 天' : '沒有下班時間'}</small>${c.t}`;
+  $('bd').innerHTML = dlgHtml(c.dlg); $('br').textContent = c.rule; $('bgo').focus({ preventScroll: true }); setTimeout(() => mode === 'brief' && voice(c.dlg[0][2], 1), 250);
 }
 function play() { mode = 'play'; prev = performance.now(); show(null); hud(); SFX.tick() }
 function finish() {
   mode = 'result'; const win = ending === 2, s = win ? 3 - bad : 0, old = save.best[day] || 0, nb = score > old; if (nb) save.best[day] = score; if (win && day < 8) save.star[day] = Math.max(save.star[day] || 0, s); keep(); if (bub) { bub.e.remove(); bub = null }
-  show('result'); $('rt').textContent = day === 8 ? (score >= 6000 ? '蓋世英雄' : score >= 3000 ? '資深蓋' : score >= 1200 ? '正職蓋' : '實習蓋') : win ? (day === 7 ? '正式錄取！' : ['', '勉強下班', '順利下班', '完美下班'][s]) : '試用期沒過'; $('big').hidden = day === 8; $('big').innerHTML = stars(s); $('pts').textContent = score.toLocaleString(); $('best').textContent = nb && old ? '新紀錄！' : nb || !old ? '' : '最高 ' + old.toLocaleString();
-  const t = tally, w = [['護送過洞', (t.person || 0)], ['被車壓', t.car || 0], ['密合', t.seal || 0], ['擋下臭氣', t.bonk || 0], ['接住槓片', (t.plate || 0) + (t.heavy || 0)], ['震飛香蕉', t.banana || 0], ['送走女鬼', t.ghost || 0], ['狐狸出門', t.fox || 0]].filter(q => q[1]); $('tal').innerHTML = w.map(q => `<span>${q[0]} <b>${q[1]}</b></span>`).join('') + `<span>最長連蓋 <b>${maxC}</b></span>`;
-  $('r1').textContent = win && day < 7 ? `明天：${DAYS[day + 1].t}` : win && day === 7 ? '加班模式' : '再來一次'; $('r2').hidden = !win || day === 8; win ? setTimeout(() => voice('brand', 1), 500) : (SFX.lose(), setTimeout(() => voice('night', 1), 800)); $('r1').focus({ preventScroll: true });
+  const t = tally, again = () => { reset(day); play() }, w = [['護送過洞', (t.person || 0)], ['被車壓', t.car || 0], ['密合', t.seal || 0], ['擋下臭氣', t.bonk || 0], ['接住槓片', (t.plate || 0) + (t.heavy || 0)], ['震飛香蕉', t.banana || 0], ['送走女鬼', t.ghost || 0], ['狐狸出門', t.fox || 0]].filter(q => q[1]);
+  result({ t: day === 8 ? (score >= 6000 ? '蓋世英雄' : score >= 3000 ? '資深蓋' : score >= 1200 ? '正職蓋' : '實習蓋') : win ? (day === 7 ? '正式錄取！' : ['', '勉強下班', '順利下班', '完美下班'][s]) : '試用期沒過', stars: day === 8 ? undefined : s, pts: score.toLocaleString(), best: nb && old ? '新紀錄！' : nb || !old ? '' : '最高 ' + old.toLocaleString(), tal: [...w, ['最長連蓋', maxC]],
+    r1: win && day < 8 ? [day < 7 ? `明天：${DAYS[day + 1].t}` : '加班模式', () => brief(day + 1)] : ['再來一次', again], r2: win && day < 8 ? ['再來一次', again] : null }); win ? setTimeout(() => voice('brand', 1), 500) : (SFX.lose(), setTimeout(() => voice('night', 1), 800));
 }
 // 角色大頭照：用同一個 3D 引擎拍
 const shots = {}; function face(k) { if (shots[k]) return shots[k]; const s = new V.Scene(), o = k === 'gai' ? ART.makeGai() : k === 'cone' ? ART.cone() : k === 'p100' ? ART.plate(100) : MK[k](); s.environment = sc.environment; s.add(o, new V.HemisphereLight(C('#ffffff'), C('#b7bdbe'), .5), (() => { const l = new V.DirectionalLight(C('#fff6ea'), .85); l.position.set(-3, 5, 6); return l })()); const [y, h] = { gai: [.3, 3.1], cone: [1.45, 2.9], boss: [0, 2.7], p100: [0, 2.4], ring: [2.1, 2], banana: [.85, 2.2], ghost: [-.15, 2.1], fox: [.05, 2] }[k]; if (k === 'gai') { o.wear(1); look(o.F, 0, 4, -20, -.06) } else look(o.F, -8, 4, -48, k === 'ring' ? -.1 : .3, 0, .5); const c = new V.PerspectiveCamera(20, 1, .1, 60), d = h / 2 / Math.tan(10 * PI / 180); c.position.set(0, y + d * (k === 'gai' ? .3 : .08), d); c.lookAt(0, y, 0); const sz = new V.Vector2(), pr = ren.getPixelRatio(); ren.getSize(sz); ren.setPixelRatio(1); ren.setSize(200, 200, false); ren.setClearColor(0, 0); ren.render(s, c); const q = document.createElement('canvas'); q.width = q.height = 200; q.getContext('2d').drawImage(ren.domElement, 0, 0); ren.setPixelRatio(pr); ren.setSize(sz.x, sz.y, false); return shots[k] = q.toDataURL() }
 
 /* ================= 操作 ================= */
 const aim = x => { let b = 0; HX.forEach((h, i) => { if (Math.abs(proj(h, 0)[0] - x) < Math.abs(proj(HX[b], 0)[0] - x)) b = i }); return b };
-$('stage').addEventListener('pointerdown', e => { e.preventDefault(); wake(); if (mode === 'play') go(aim(e.clientX)) });
-const pauseIt = v => { if (mode !== 'play' || ending > 1) return; paused = v; show(v ? 'pause' : null); if (v) $('p1').focus({ preventScroll: true }) };
+$('stage').addEventListener('pointerdown', e => { e.preventDefault(); wake(); if (mode === 'play') go(aim(e.clientX)); else if (mode === 'mini' && mini.on && !paused && mini.down) mini.down(e.clientX, e.clientY, e) });
+for (const [k, f] of [['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']]) addEventListener(k, e => { if (mode === 'mini' && mini.on && !paused && mini[f]) mini[f](e.clientX, e.clientY, e) });
+const pauseIt = v => { if (!((mode === 'play' && ending <= 1) || (mode === 'mini' && mini.on && !mini.over))) return; paused = v; show(v ? 'pause' : null); if (v) $('p1').focus({ preventScroll: true }) };
 addEventListener('keydown', e => {
-  if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') return pauseIt(!paused); if (mode !== 'play' || paused || e.repeat) return; const c = L.q !== null ? L.q : L.mv ? L.to : L.at, k = { 1: 0, 2: 1, 3: 2, a: 0, s: 1, d: 2, ArrowLeft: Math.max(0, c - 1), ArrowRight: Math.min(2, c + 1), ' ': L.at, ArrowDown: L.at }[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (k === undefined) return; e.preventDefault(); wake(); go(k);
+  if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') return pauseIt(!paused); if (mode === 'mini' && mini.on && !paused && mini.key && !e.target.closest('button')) { if (mini.key(e.key, true, e.repeat)) { e.preventDefault(); wake() } return } if (mode !== 'play' || paused || e.repeat) return; const c = L.q !== null ? L.q : L.mv ? L.to : L.at, k = { 1: 0, 2: 1, 3: 2, a: 0, s: 1, d: 2, ArrowLeft: Math.max(0, c - 1), ArrowRight: Math.min(2, c + 1), ' ': L.at, ArrowDown: L.at }[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (k === undefined) return; e.preventDefault(); wake(); go(k);
 });
+addEventListener('keyup', e => { if (mode === 'mini' && mini.on && mini.key) mini.key(e.key, false) });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pauseIt(true); ac && ac.state === 'running' && ac.suspend() } else ac && wake() }); addEventListener('blur', () => pauseIt(true));
-$('start').onclick = () => brief(save.star[7] ? 7 : openTo()); $('days').onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) brief(+b.dataset.d) }; $('bgo').onclick = play;
-$('pau').onclick = () => pauseIt(true); $('p1').onclick = () => { pauseIt(false); prev = performance.now() }; $('p2').onclick = () => { reset(day); play() }; $('p3').onclick = $('r3').onclick = home; $('r2').onclick = () => { reset(day); play() }; $('r1').onclick = () => { if (ending === 2 && day < 8) brief(day + 1); else { reset(day); play() } };
+$('games').onclick = e => { const b = e.target.closest('button'); if (b) { wake(); HUB.find(g => g.id === b.dataset.g).go() } }; $('start').onclick = () => START(); $('days').onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) picked === 'hole' ? brief(+b.dataset.d) : open(picked, +b.dataset.d) }; $('pb').onclick = home; $('bgo').onclick = () => BGO();
+$('pau').onclick = () => pauseIt(true); $('p1').onclick = () => { pauseIt(false); prev = performance.now() }; $('p2').onclick = () => mode === 'mini' ? again() : (reset(day), play()); $('p3').onclick = $('r3').onclick = home; $('r1').onclick = () => R1(); $('r2').onclick = () => R2();
+function again() { const m = mini; m.reset(m.arg); m.layout(); BGO() } // 小遊戲重來，跳過說明
 const mute = () => { $('snd').classList.toggle('off', save.mute); $('snd').setAttribute('aria-pressed', !save.mute); if (out) out.gain.value = save.mute ? 0 : 1 }; $('snd').onclick = () => { wake(); save.mute = !save.mute; keep(); mute() }; mute();
+
+/* ================= 給其他小遊戲用的工具 ================= */
+// 天色：在兩個時段之間漸變
+function painter(S, o) {
+  const t = ART.tex(16, 512, () => {}), g = t.image.getContext('2d'), a = new V.Color(), b = new V.Color(); let last = ''; S.background = t;
+  return (x, y = x, k = 0) => { const id = x + '-' + y + '-' + k.toFixed(2); if (id === last) return; last = id; const A = ART.THEME[x], B = ART.THEME[y], m = (p, q) => a.set(p).lerp(b.set(q), k), n = (p = 0, q = 0) => mix(p, q, k); const l = g.createLinearGradient(0, 0, 0, 512); l.addColorStop(0, m(A.top, B.top).getStyle()); l.addColorStop(.5, m(A.bot, B.bot).getStyle()); g.fillStyle = l; g.fillRect(0, 0, 16, 512); t.needsUpdate = true;
+    o.key.color.copy(m(A.key, B.key)).convertSRGBToLinear(); o.key.intensity = n(A.ki, B.ki) * .92; o.hemi.color.copy(m(A.sky, B.sky)).convertSRGBToLinear(); o.hemi.groundColor.copy(m(A.gnd, B.gnd)).convertSRGBToLinear(); o.hemi.intensity = n(A.hi, B.hi) * .5;
+    if (o.sun) o.sun.material.color.copy(m(A.sun, B.sun)).convertSRGBToLinear(); if (o.far) o.far.forEach((q, i) => q.color.copy(m(A.far[1 - i], B.far[1 - i])).convertSRGBToLinear()); if (o.on) o.on(k < .5 ? A : B, k) };
+}
+function lights(S, box = 14) { const h = new V.HemisphereLight(0xffffff, 0xffffff, .5), k = new V.DirectionalLight(0xffffff, .92), f = new V.DirectionalLight(C('#f2f9f9'), .16); f.position.set(3, -2, 12); k.position.set(-6, 13, 11); k.castShadow = true; k.shadow.mapSize.set(1024, 1024); Object.assign(k.shadow.camera, { left: -box, right: box, top: box * .7, bottom: -box * .7, near: 2, far: 50 }); k.shadow.bias = -.0006; k.shadow.normalBias = .03; S.add(h, k, k.target, f); S.environment = sc.environment; return { hemi: h, key: k } }
+const KIT = window.KIT = { games: {}, $,
+  // 第一次點進去才建立場景，首頁開得比較快
+  lazy(id, make) { Object.defineProperty(KIT.games, id, { configurable: true, enumerable: false, get() { const g = make(); Object.defineProperty(KIT.games, id, { value: g, enumerable: true, writable: true }); return g } }) },
+  cl, mix, sm, rnd, pick, calm, save, keep, SFX, tone, hiss, voice, VOICE_T, ren, sc, st, U, gai, boss, burst, pop, say, line, proj, painter, lights, result, open, home, wake, pick2, petals,
+  get asp() { return innerWidth / innerHeight }, get shake() { return calm ? 0 : shake }, set shake(v) { shake = v }, set heat(v) { heat = v }, get quiet() { return quiet }, set quiet(v) { quiet = v }, flash() { quiet || $('flash').animate?.([{ opacity: .4 }, { opacity: 0 }], { duration: 380 }) },
+  hud(o) { if (quiet) return; if ('sc' in o) { $('sc').textContent = o.sc; $('sc').classList.toggle('long', o.sc.length > 4) } if ('cb' in o) { $('cb').hidden = !o.cb; $('cb').textContent = o.cb || '' } if ('clk' in o) $('clk').textContent = o.clk; if ('slips' in o) { $('slips').hidden = o.slips === null; [...$('slips').children].forEach((q, i) => q.classList.toggle('on', i < o.slips)) } if ('bar' in o) { $('bar').hidden = o.bar === null; $('bar').firstChild.style.transform = `scaleX(${o.bar || 0})` } } };
 
 /* ================= 開機 ================= */
 window.GAME = { ren, sc, cam, key, // 測試用：不畫圖直接快轉
   sim(d, sec = 90, useBot = true, sl = 0) { slop = sl; const m = mode, b = bot; quiet = true; mode = 'play'; reset(d); bot = useBot; let n = 0; while (T < sec && ending < 2) { update(1 / 60); n++; if (L.kick) L.kick = 0; freeze = 0 } const r = { day: d, sec: +T.toFixed(1), score, bad: hits.length, maxC, tally: { ...tally }, hits: hits.slice(0, 6) }; quiet = false; slop = 0; mode = m; bot = b; reset(d); return r },
-  play(d) { brief(d); play() }, skip(t) { while (T < t) update(1 / 60) }, auto(v) { bot = v }, info: () => ({ mode, day, T, score, bad, combo, at: L.at, ending, n: E.length, paused, hits, depth, edge, qual, calls: ren.info.render.calls, tris: ren.info.render.triangles }), home, layout, reset, unlock() { for (let i = 1; i < 8; i++) save.star[i] = 3; home() },
+  play(d) { brief(d); play() }, skip(t) { while (T < t) update(1 / 60) }, auto(v) { bot = v }, info: () => ({ mode, day, T, score, bad, combo, at: L.at, ending, n: E.length, paused, hits, depth, edge, qual, calls: ren.info.render.calls, tris: ren.info.render.triangles }), home, layout, reset, open, pick: pick2, get mini() { return mini }, unlock() { for (let i = 1; i < 8; i++) save.star[i] = 3; save.pair = {}; for (let i = 1; i <= 10; i++) save.pair[i] = 3; home() },
 };
 const F = document.fonts ? Promise.race([Promise.all([document.fonts.load('900 58px "Noto Sans TC"', '王發機械健身房婚友社水果行豆漿店面試中心冰果室客棧防臭式污水蓋正下KG0123456789'), document.fonts.load('900 58px "Noto Serif TC"', '蓋世英雄王發鑄鐵')]), new Promise(r => setTimeout(r, 2500))]).catch(() => {}) : Promise.resolve();
-F.then(() => { layout(); home(); camera(1); requestAnimationFrame(frame); $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 450) });
+F.then(() => document.readyState === 'loading' && new Promise(q => addEventListener('DOMContentLoaded', q))).then(() => { layout(); home(); camera(1); requestAnimationFrame(frame); $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 450) });
 }
 }

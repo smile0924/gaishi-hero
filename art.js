@@ -181,6 +181,58 @@ function car(k) {
   bake(b); g.b = b; return g;
 }
 
+/* ---------- 相親配對：各種形狀的蓋子和人孔框 ---------- */
+// 外框路徑。t 形狀、r 半徑、n 卡榫數、e 往外放大多少
+const NOTCH = .13;
+function outline(t, r, n = 0, e = 0) {
+  const P = [], N = 144, q = r + e, poly = (k, a0, R1, c) => { const f = Math.cos(PI / k), a = (th => { th = ((th - a0) % (2 * PI / k) + 2 * PI / k) % (2 * PI / k) - PI / k; return th }); return th => { const d = R1 * f / Math.cos(a(th)); return Math.min(d, R1 * c) } };
+  const F = { round: () => q, square: poly(4, 0, q * 1.36, .9), tri: poly(3, PI / 6 + PI / 3, q * 1.52, .82), hex: poly(6, 0, q * 1.12, .97), oval: th => { const a = q * 1.24, b = q * .74; return a * b / Math.hypot(b * Math.cos(th), a * Math.sin(th)) } }[t];
+  for (let i = 0; i < N; i++) { const th = i / N * PI * 2; let d = F(th); for (let k = 0; k < n; k++) { let g = Math.abs(((th - PI / 2 - k / n * PI * 2) % (2 * PI) + 3 * PI) % (2 * PI) - PI) * d; if (g < NOTCH + e) d += (NOTCH + e * .3) * 1.25 } P.push(new V.Vector2(Math.cos(th) * d, Math.sin(th) * d)) }
+  return P;
+}
+let tread; const treadTex = () => tread || (tread = tex(256, 256, (g, w) => { g.fillStyle = '#2b2930'; g.fillRect(0, 0, w, w); g.fillStyle = '#504b55'; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const x = 16 + i * 32, y = 16 + j * 32; (i + j) % 2 ? g.fillRect(x - 5, y - 14, 10, 28) : g.fillRect(x - 14, y - 5, 28, 10) } }, 1));
+const flat = (P, m, y) => { const g = new V.ShapeGeometry(new V.Shape(P)), a = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < a.count; i++) u.setXY(i, a.getX(i) * .5 + .5, a.getY(i) * .5 + .5); g.rotateX(-PI / 2); const q = quiet(mesh(g, m)); q.position.y = y; return q };
+const slab = (P, m, h, holes) => { const s = new V.Shape(P); if (holes) s.holes.push(new V.Path(holes)); const g = new V.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }); g.rotateX(-PI / 2); return mesh(g, m) };
+function suitor(t, r, n, tieCol) {
+  const g = group(), b = group(), ir = std('#29262c', .45, .5, { envMapIntensity: .8 }), P = outline(t, r, n); g.add(b);
+  const s = slab(P, ir, .24); s.position.y = -.2; b.add(s);
+  if (t === 'round' && !n) { const d = quiet(mesh(new V.CircleGeometry(r * .96, 56), std('#ffffff', .5, .35, { map: lidTop(), envMapIntensity: .55 }))); d.rotation.x = -PI / 2; d.position.y = .05; b.add(d) } else b.add(flat(outline(t, r * .93, n), std('#ffffff', .5, .35, { map: treadTex(), envMapIntensity: .55 }), .05));
+  const e = .2 + r * .13; g.F = face(b, e, e * 1.28, .05 + e, r * .08, ir, ir); g.F.mouth.visible = false;
+  if (tieCol) { const m = std(tieCol, .7), w = el(m, .19, .12, .07, -.17), v = el(m, .19, .12, .07, .17), k = el(m, .07, .08, .09), q = group(w, v, k); q.position.set(0, .16, r * .08 + e * 1.25); b.add(q) }
+  bake(b); g.b = b; return g;
+}
+function maiden(t, r, n, bowCol) {
+  const g = group(), rim = std('#eef3f3', .5), ir = std('#5d6a75', .5, .4, { envMapIntensity: .8 }), O = outline(t, r, n, .2), I = outline(t, r, n, .04);
+  const f = slab(O, rim, .12, I); f.position.y = .0; g.add(f); const f2 = slab(outline(t, r, n, .25), ir, .06, outline(t, r, n, .17)); g.add(f2);
+  const pit = flat(I, new V.MeshBasicMaterial({ color: C('#16283a') }), .012); g.add(pit);
+  const top = Math.max(...O.map(p => p.y)), h = group(); h.position.set(0, .3, -top - .2); h.rotation.x = -.9; g.add(h); const e = .17 + r * .07; g.F = face(h, e, e * 1.2, 0, 0, std('#f3b0bd', .6), dark, -1.35); g.F.mouth.material = std('#e0123c', .4); g.F.mouth.visible = false;
+  const pk = std(bowCol || '#e0607e', .5), w = group(el(pk, .2, .14, .08, -.17, .03), el(pk, .2, .14, .08, .17, -.03), el(pk, .07, .08, .1)); w.position.set(e * 2.6, e * 1.1, .02); w.rotation.z = -.35; h.add(w);
+  bake(g); g.head = h; g.top = top; return g;
+}
+
+/* ---------- 跑酷：立起來滾的蓋哥 ---------- */
+function wheel() {
+  const g = group(), disc = dyn(group()), r = 1, ir = std('#29262c', .45, .5, { envMapIntensity: .8 }), prof = [[0, -.16], [r - .06, -.16], [r, -.1], [r, .1], [r - .05, .16], [0, .16]];
+  const L = lathe(prof, ir, 56); L.rotation.x = PI / 2; disc.add(L); const t = quiet(mesh(new V.CircleGeometry(r - .05, 56), std('#ffffff', .5, .35, { map: lidTop(), envMapIntensity: .55 }))); t.position.z = .166; disc.add(t); bake(disc); g.add(disc);
+  g.F = face(g, .33, .4, .16, .3, ir, ir); g.F.mouth.visible = false;
+  const m = std('#c4164f', .7), st = std('#ffd9a0', .7), tie = group(); for (let i = 0; i < 5; i++) { const w = .2 + i * .035, q = bx(i % 2 ? st : m, w, .17, .05, 0, -.1 - i * .165, 0); tie.add(q) } tie.add(bx(m, .22, .15, .1, 0, .02, .02)); bake(tie); tie.position.set(0, -.34, .26); g.add(dyn(tie)); g.tie = tie; g.disc = disc; return g;
+}
+// 膠條（護身）、金環（收集）
+const gasket = () => { const g = group(mesh(new V.TorusGeometry(.52, .13, 12, 36), std('#266ea0', .45))); g.add(mesh(new V.TorusGeometry(.52, .05, 8, 36), std('#a7d1e2', .5), 0, 0, .11)); return g };
+const coinGeo = new V.TorusGeometry(.27, .085, 8, 22), coinMat = std('#ffcf5a', .3, .7, { envMapIntensity: 1 }), coin = () => quiet(mesh(coinGeo, coinMat));
+
+/* ---------- 疊槓片：平放的槓片 ---------- */
+const KGM = {};
+function disk(r, h, col, kg) {
+  const g = group(), b = group(), m = std(col, .55), d = std('#46525a', .5, .4); g.add(b); const k = .07;
+  b.add(lathe([[0, -h / 2], [r - k, -h / 2], [r, -h / 2 + k], [r, h / 2 - k], [r - k, h / 2], [0, h / 2]], m, 56), lathe([[0, h / 2 - .02], [.26, h / 2 - .02], [.26, h / 2 + .015], [0, h / 2 + .015]], d, 28));
+  const T = quiet(mesh(new V.CylinderGeometry(r + .012, r + .012, h * .62, 24, 1, true, .42, .62), KGM[kg] = KGM[kg] || new V.MeshBasicMaterial({ transparent: true, map: tex(256, 128, c => { c.fillStyle = '#fff'; c.font = '900 74px "Noto Sans TC",sans-serif'; c.textAlign = 'center'; c.fillText(kg, 128, 90) }) }))); b.add(T);
+  g.F = face(b, .17, .2, .02, r - .02, m, dark, -1.1); g.F.mouth.visible = false; bake(b); g.b = b; g.r = r; g.h = h; return g;
+}
+// 一團雲（疊很高的時候會看到）
+const cloudMat = new V.MeshLambertMaterial({ color: 0xffffff, emissive: C('#aebfca'), emissiveIntensity: .35 });
+const cloud = i => { const g = group(); for (let k = 0; k < 4; k++) g.add(quiet(el(cloudMat, .9 + hs(i + k) * .7, .5 + hs(i + k + 9) * .35, .5, (k - 1.5) * .95, hs(i + k + 4) * .35, 0))); return g };
+
 /* ---------- 街景 ---------- */
 const SIGN = [['王發機械', '#21384c', '#f2f9f9'], ['健身房', '#2f6d96', '#fff'], ['婚友社', '#b9d8e6', '#21384c'], ['水果行', '#f3d489', '#21384c'], ['豆漿店', '#f2f9f9', '#0b5b8b'], ['面試中心', '#ead9b4', '#21384c'], ['冰果室', '#9fd0d0', '#21384c'], ['客棧', '#546d82', '#f2f9f9']];
 const facade = (g, w, h, col, fl, seed, night) => {
@@ -197,42 +249,13 @@ const facade = (g, w, h, col, fl, seed, night) => {
   }
 };
 const COL = ['#b5d2e2', '#f8f5ec', '#cfe6e6', '#ece2cc', '#93bcd3', '#eef3f3', '#d6e4ec', '#c3dcd6'];
-function street() {
-  const S = group(), u = {}, RH = R - .06;
-  // 路面：前緣挖三個半圓
-  const s = new V.Shape(); s.moveTo(-26, 0); for (const x of HX) { s.lineTo(x - RH, 0); s.absarc(x, 0, RH, PI, 0, true) } s.lineTo(26, 0); s.lineTo(26, 5.2); s.lineTo(-26, 5.2); s.closePath();
-  const g = new V.ExtrudeGeometry(s, { depth: .5, bevelEnabled: false, curveSegments: 40 }); g.rotateX(-PI / 2); g.translate(0, -.5, 0);
-  const pave = tex(512, 512, (c, w) => { c.fillStyle = '#b4c1c6'; c.fillRect(0, 0, w, w); for (let j = 0; j < 8; j++) for (let i = -1; i < 4; i++) { const v = hs(i * 5 + j * 17 + 60); c.fillStyle = ['#d9e6ec', '#cfdce2', '#e1eef4', '#c7d4da'][v * 4 | 0]; rr(c, i * 128 + (j % 2) * 64 + 4, j * 64 + 4, 120, 56, 7); c.fill() } }, 1); pave.repeat.set(.3, .3);
-  u.pave = std('#ffffff', .85, 0, { map: pave }); u.pave.keep = 1; u.edge = std('#a1adb3', .9); S.add(mesh(g, [u.pave, u.edge]));
-  S.add(mesh(new V.BoxGeometry(52, .34, .5), std('#f2f9f9', .8), 0, .02, -5.3));  // 路緣石
-  u.walk = std('#b2d1d9', .9); S.add(mesh(new V.BoxGeometry(52, .3, 4), u.walk, 0, 0, -7.5));
-  // 泥土剖面
-  const soil = tex(1024, 1024, (c, w) => {
-    const l = c.createLinearGradient(0, 0, 0, w); l.addColorStop(0, '#667e93'); l.addColorStop(.2, '#546c80'); l.addColorStop(.5, '#3f5568'); l.addColorStop(1, '#283c4e'); c.fillStyle = l; c.fillRect(0, 0, w, w);
-    for (const [y, k] of [[90, '#778ea3'], [270, '#485e72'], [470, '#33495b']]) { c.fillStyle = k; c.beginPath(); c.moveTo(0, y); for (let x = 0; x <= w; x += 32) c.lineTo(x, y + Math.sin(x / w * PI * 4 + y) * 18); for (let x = w; x >= 0; x -= 32) c.lineTo(x, y + 46 + Math.sin(x / w * PI * 6 + y) * 14); c.fill() }
-    for (let i = 0; i < 150; i++) { c.fillStyle = ['#839aaf', '#374c5e', '#a7bfd4', '#5a7286'][i % 4]; c.beginPath(); c.ellipse(hs(i) * w, hs(i + 200) * w, 4 + hs(i + 400) * 15, 3 + hs(i + 600) * 9, hs(i) * 3, 0, 7); c.fill() }
-  }, 1);
-  const sm = std('#ffffff', 1, 0, { map: soil }), xs = [-26, ...HX.flatMap(x => [x - R - .16, x + R + .16]), 26];
-  for (let i = 0; i < 4; i++) { const a = xs[i * 2], b = xs[i * 2 + 1], p = new V.PlaneGeometry(b - a, 26), A = p.attributes.position, U = p.attributes.uv; for (let q = 0; q < 4; q++) U.setXY(q, (A.getX(q) + (a + b) / 2) / 20, A.getY(q) / 26 + .5); const m = mesh(p, sm, (a + b) / 2, -13.5, -.02); m.castShadow = false; S.add(m) }
-  const deb = (m, x, y, r = 0) => { m.position.set(x, y, .0); m.rotation.z = r; S.add(m) }, bone = std('#e6eeef', .8); // 土裡的小東西
-  for (const [x, y, r] of [[-1.75, -2.4, .5], [6.6, -4.4, -.5], [-7.4, -3.2, .3], [1.75, -7.6, 1.2]]) deb(group(bx(bone, .5, .11, .1), el(bone, .1, .1, .08, -.27, .07), el(bone, .1, .1, .08, -.27, -.07), el(bone, .1, .1, .08, .27, .07), el(bone, .1, .1, .08, .27, -.07)), x, y, r);
-  for (const [x, y, r] of [[1.75, -3.6, .3], [-6.3, -5.6, 0], [-1.75, -6.2, .8], [8.8, -2.6, 0]]) { const t = mesh(new V.TorusGeometry(.2, .07, 8, 26), std('#ffcf5a', .3, .7, { envMapIntensity: 1 })); t.scale.z = .5; deb(t, x, y, r) }
-  // 井
-  const brick = tex(1024, 1024, (c, w) => { c.fillStyle = '#99b2b7'; c.fillRect(0, 0, w, w); for (let j = 0; j < 26; j++) for (let i = -1; i < 12; i++) { const v = hs(i * 7 + j * 31); c.fillStyle = ['#c0dadf', '#cae4e8', '#b5ced3', '#d2ecf1'][v * 4 | 0]; rr(c, i * 92 + (j % 2) * 46 + 3, j * 40 + 3, 86, 34, 5); c.fill() } const l = c.createLinearGradient(0, 0, 0, w); l.addColorStop(0, 'rgba(33,56,76,0)'); l.addColorStop(1, 'rgba(33,56,76,.66)'); c.fillStyle = l; c.fillRect(0, 0, w, w); c.save(); c.translate(400, 118); c.scale(-1, 1); c.fillStyle = 'rgba(255,255,255,.75)'; c.font = '700 58px "Noto Sans TC",sans-serif'; c.fillText('正正下', 0, 60); c.restore() });
-  const bm = std('#ffffff', .85, 0, { map: brick, side: V.BackSide }), wall = std('#f2f9f9', .8), rung = std('#ddd6d2', .35, .6);
-  u.water = std('#9fb271', .6, 0, { emissive: C('#46552a'), emissiveIntensity: .2, envMapIntensity: .8 }); u.waters = []; u.halo = [];
-  HX.forEach((x, k) => {
-    const p = mesh(new V.CylinderGeometry(RH, RH, 14, 48, 1, true, PI / 2, PI), bm, x, -7.4); p.castShadow = false; S.add(p);
-    for (const m of [-1, 1]) S.add(bx(wall, .18, 25, .12, x + m * (R + .05), -13, 0));
-    for (let i = 0; i < 9; i++) S.add(bx(rung, .62, .07, .1, x, -1.1 - i * .9, -RH + .12));
-    const w = group(mesh(new V.CircleGeometry(RH, 40), u.water), mesh(new V.PlaneGeometry(RH * 2, 16), u.water, 0, -8, 0)); w.children[0].rotation.x = -PI / 2; w.position.x = x; w.children.forEach(quiet); S.add(dyn(bake(w))); u.waters.push(w);
-    const r = mesh(new V.TorusGeometry(R + .06, .075, 12, 72), std('#eef6f7', .5), x, -.02); r.rotation.x = PI / 2; S.add(r);
-    const h = new V.Mesh(new V.RingGeometry(R + .1, R + .42, 60), new V.MeshBasicMaterial({ color: C('#ffe39a'), transparent: true, opacity: 0, depthWrite: false })); h.rotation.x = -PI / 2; h.position.set(x, .06, 0); S.add(dyn(h)); u.halo.push(h);
-  });
+// 一段街景：房子、招牌、行道樹。跑酷會用好幾段接成一條長街
+const FM = [];
+function houses(S, u) {
   // 房子：外牆與招牌各共用一張大圖，日夜只換貼圖
   const roof = std('#5f8fae', .8), tank = std('#dfe6e6', .25, .7, { envMapIntensity: 1 }), H = []; for (let x = -21, i = 0; x < 21; i++) { const w = 3 + hs(i + 3) * .9, fl = [2, 3, 2, 4, 3, 2, 3, 2, 4, 2, 3, 2, 3][i % 13]; H.push([x, w, fl, COL[i % 8], i]); x += w }
   const quads = (L, m) => { const g = new V.BufferGeometry(), P = [], N = [], T = [], I = []; L.forEach(([x0, x1, y0, y1, z, a, b, c, d], i) => { P.push(x0, y0, z, x1, y0, z, x1, y1, z, x0, y1, z); T.push(a, c, b, c, b, d, a, d); for (let k = 0; k < 4; k++) N.push(0, 0, 1); I.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3) }); g.setAttribute('position', new V.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new V.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new V.Float32BufferAttribute(T, 2)); g.setIndex(I); const q = dyn(quiet(mesh(g, m))); S.add(q); return q };
-  const nH = H.length, front = night => { const t = tex(256 * nH, 512, g => H.forEach(([, , fl, c, i], k) => { g.save(); g.translate(k * 256, 512 - 128 * fl); g.beginPath(); g.rect(0, 0, 256, 128 * fl); g.clip(); facade(g, 256, 128 * fl, c, fl, i * 13, night); g.restore() })), m = std('#ffffff', .9, 0, { map: t }); if (night) { m.emissiveMap = t; m.emissive = C('#ffffff'); m.emissiveIntensity = .22 } return m }, FM = [], e = .004 / nH;
+  const nH = H.length, front = night => { const t = tex(256 * nH, 512, g => H.forEach(([, , fl, c, i], k) => { g.save(); g.translate(k * 256, 512 - 128 * fl); g.beginPath(); g.rect(0, 0, 256, 128 * fl); g.clip(); facade(g, 256, 128 * fl, c, fl, i * 13, night); g.restore() })), m = std('#ffffff', .9, 0, { map: t }); if (night) { m.emissiveMap = t; m.emissive = C('#ffffff'); m.emissiveIntensity = .22 } return m }, e = .004 / nH; u.x0 = -21; u.x1 = H[nH - 1][0] + H[nH - 1][1];
   for (const [x, w, fl, c, i] of H) {
     const h = fl * 1.72, side = std(c, .9), g = group(bx(side, w - .06, h, 3, 0, h / 2), bx(roof, w + .1, .2, 3.2, 0, h + .08), bx(side, w * .82, .52, .12, 0, 1.62, 1.6)), aw = bx(std(i % 3 ? i % 3 === 1 ? '#f8f5ec' : '#a9d0d8' : '#4f86a8', .8), w * .86, .08, .9, 0, 1.28, 1.9); aw.rotation.x = .25; g.add(aw);
     if (i % 3 === 0) g.add(cy(tank, .42, .9, w * .2, h + .75, 0), el(tank, .42, .16, .42, w * .2, h + 1.2, 0)); else if (i % 3 === 1) g.add(bx(side, w * .5, .9, 1.6, -w * .1, h + .5, -.3), bx(roof, w * .56, .12, 1.8, -w * .1, h + 1, -.3));
@@ -243,6 +266,40 @@ function street() {
   u.homes = night => { const k = night ? 1 : 0; wall2.material = FM[k] = FM[k] || front(night) };
   // 行道樹與路燈
   const tk = std('#7f8488', .9); u.leaf = std('#a5cbb9', .95); u.leaf.keep = u.walk.keep = 1; for (const [x, s] of [[-9.6, 1.1], [-5.25, .85], [1.75, .95], [5.4, 1.15], [10.4, 1]]) { const g = group(cy(tk, .12, 2.2, 0, 1.1), el(u.leaf, .95, .85, .85, 0, 2.7), el(u.leaf, .66, .6, .6, -.7, 2.35, .1), el(u.leaf, .7, .62, .6, .68, 2.42, .1), el(u.leaf, .55, .5, .5, .1, 3.3)); g.scale.setScalar(s); g.position.set(x, .1, -7.6); S.add(g) }
+}
+function street() {
+  const S = group(), u = {}, RH = R - .06;
+  // 路面：前緣挖三個半圓
+  const s = new V.Shape(); s.moveTo(-26, 0); for (const x of HX) { s.lineTo(x - RH, 0); s.absarc(x, 0, RH, PI, 0, true) } s.lineTo(26, 0); s.lineTo(26, 5.2); s.lineTo(-26, 5.2); s.closePath();
+  const g = new V.ExtrudeGeometry(s, { depth: .5, bevelEnabled: false, curveSegments: 40 }); g.rotateX(-PI / 2); g.translate(0, -.5, 0);
+  const pave = tex(512, 512, (c, w) => { c.fillStyle = '#b4c1c6'; c.fillRect(0, 0, w, w); for (let j = 0; j < 8; j++) for (let i = -1; i < 4; i++) { const v = hs(i * 5 + j * 17 + 60); c.fillStyle = ['#d9e6ec', '#cfdce2', '#e1eef4', '#c7d4da'][v * 4 | 0]; rr(c, i * 128 + (j % 2) * 64 + 4, j * 64 + 4, 120, 56, 7); c.fill() } }, 1); pave.repeat.set(.3, .3);
+  u.paveMap = pave; u.pave = std('#ffffff', .85, 0, { map: pave }); u.pave.keep = 1; u.edge = std('#a1adb3', .9); S.add(mesh(g, [u.pave, u.edge]));
+  S.add(mesh(new V.BoxGeometry(52, .34, .5), std('#f2f9f9', .8), 0, .02, -5.3));  // 路緣石
+  u.walk = std('#b2d1d9', .9); S.add(mesh(new V.BoxGeometry(52, .3, 4), u.walk, 0, 0, -7.5));
+  // 泥土剖面
+  const soil = tex(1024, 1024, (c, w) => {
+    const l = c.createLinearGradient(0, 0, 0, w); l.addColorStop(0, '#667e93'); l.addColorStop(.2, '#546c80'); l.addColorStop(.5, '#3f5568'); l.addColorStop(1, '#283c4e'); c.fillStyle = l; c.fillRect(0, 0, w, w);
+    for (const [y, k] of [[90, '#778ea3'], [270, '#485e72'], [470, '#33495b']]) { c.fillStyle = k; c.beginPath(); c.moveTo(0, y); for (let x = 0; x <= w; x += 32) c.lineTo(x, y + Math.sin(x / w * PI * 4 + y) * 18); for (let x = w; x >= 0; x -= 32) c.lineTo(x, y + 46 + Math.sin(x / w * PI * 6 + y) * 14); c.fill() }
+    for (let i = 0; i < 150; i++) { c.fillStyle = ['#839aaf', '#374c5e', '#a7bfd4', '#5a7286'][i % 4]; c.beginPath(); c.ellipse(hs(i) * w, hs(i + 200) * w, 4 + hs(i + 400) * 15, 3 + hs(i + 600) * 9, hs(i) * 3, 0, 7); c.fill() }
+  }, 1);
+  u.soil = soil; const sm = std('#ffffff', 1, 0, { map: soil }), xs = [-26, ...HX.flatMap(x => [x - R - .16, x + R + .16]), 26];
+  for (let i = 0; i < 4; i++) { const a = xs[i * 2], b = xs[i * 2 + 1], p = new V.PlaneGeometry(b - a, 26), A = p.attributes.position, U = p.attributes.uv; for (let q = 0; q < 4; q++) U.setXY(q, (A.getX(q) + (a + b) / 2) / 20, A.getY(q) / 26 + .5); const m = mesh(p, sm, (a + b) / 2, -13.5, -.02); m.castShadow = false; S.add(m) }
+  const deb = (m, x, y, r = 0) => { m.position.set(x, y, .0); m.rotation.z = r; S.add(m) }, bone = std('#e6eeef', .8); // 土裡的小東西
+  for (const [x, y, r] of [[-1.75, -2.4, .5], [6.6, -4.4, -.5], [-7.4, -3.2, .3], [1.75, -7.6, 1.2]]) deb(group(bx(bone, .5, .11, .1), el(bone, .1, .1, .08, -.27, .07), el(bone, .1, .1, .08, -.27, -.07), el(bone, .1, .1, .08, .27, .07), el(bone, .1, .1, .08, .27, -.07)), x, y, r);
+  for (const [x, y, r] of [[1.75, -3.6, .3], [-6.3, -5.6, 0], [-1.75, -6.2, .8], [8.8, -2.6, 0]]) { const t = mesh(new V.TorusGeometry(.2, .07, 8, 26), std('#ffcf5a', .3, .7, { envMapIntensity: 1 })); t.scale.z = .5; deb(t, x, y, r) }
+  // 井
+  const brick = tex(1024, 1024, (c, w) => { c.fillStyle = '#99b2b7'; c.fillRect(0, 0, w, w); for (let j = 0; j < 26; j++) for (let i = -1; i < 12; i++) { const v = hs(i * 7 + j * 31); c.fillStyle = ['#c0dadf', '#cae4e8', '#b5ced3', '#d2ecf1'][v * 4 | 0]; rr(c, i * 92 + (j % 2) * 46 + 3, j * 40 + 3, 86, 34, 5); c.fill() } const l = c.createLinearGradient(0, 0, 0, w); l.addColorStop(0, 'rgba(33,56,76,0)'); l.addColorStop(1, 'rgba(33,56,76,.66)'); c.fillStyle = l; c.fillRect(0, 0, w, w); c.save(); c.translate(400, 118); c.scale(-1, 1); c.fillStyle = 'rgba(255,255,255,.75)'; c.font = '700 58px "Noto Sans TC",sans-serif'; c.fillText('正正下', 0, 60); c.restore() });
+  u.brick = brick; const bm = std('#ffffff', .85, 0, { map: brick, side: V.BackSide }), wall = std('#f2f9f9', .8), rung = std('#ddd6d2', .35, .6);
+  u.water = std('#9fb271', .6, 0, { emissive: C('#46552a'), emissiveIntensity: .2, envMapIntensity: .8 }); u.waters = []; u.halo = [];
+  HX.forEach((x, k) => {
+    const p = mesh(new V.CylinderGeometry(RH, RH, 14, 48, 1, true, PI / 2, PI), bm, x, -7.4); p.castShadow = false; S.add(p);
+    for (const m of [-1, 1]) S.add(bx(wall, .18, 25, .12, x + m * (R + .05), -13, 0));
+    for (let i = 0; i < 9; i++) S.add(bx(rung, .62, .07, .1, x, -1.1 - i * .9, -RH + .12));
+    const w = group(mesh(new V.CircleGeometry(RH, 40), u.water), mesh(new V.PlaneGeometry(RH * 2, 16), u.water, 0, -8, 0)); w.children[0].rotation.x = -PI / 2; w.position.x = x; w.children.forEach(quiet); S.add(dyn(bake(w))); u.waters.push(w);
+    const r = mesh(new V.TorusGeometry(R + .06, .075, 12, 72), std('#eef6f7', .5), x, -.02); r.rotation.x = PI / 2; S.add(r);
+    const h = new V.Mesh(new V.RingGeometry(R + .1, R + .42, 60), new V.MeshBasicMaterial({ color: C('#ffe39a'), transparent: true, opacity: 0, depthWrite: false })); h.rotation.x = -PI / 2; h.position.set(x, .06, 0); S.add(dyn(h)); u.halo.push(h);
+  });
+  houses(S, u);
   // 遠景剪影
   u.far = [0, 1].map(k => { const m = new V.MeshBasicMaterial({ color: 0xffffff }), g = group(); let x = -34, i = k * 50; while (x < 34) { const w = 2.4 + hs(i) * 3, h = 6.5 + hs(i + 9) * 4.5 + k * 2.6; const b = new V.Mesh(BOX, m); b.scale.set(w, h, 1); b.position.set(x + w / 2, h / 2, -18 - k * 7); g.add(b); if (hs(i + 4) > .6) { const a = new V.Mesh(BOX, m); a.scale.set(.12, 1.8, .1); a.position.set(x + w / 2, h + .9, -18 - k * 7); g.add(a) } x += w + (hs(i + 2) > .7 ? .9 : 0); i++ } S.add(g); return m });
   u.sun = new V.Mesh(new V.CircleGeometry(3.4, 64), new V.MeshBasicMaterial({ color: 0xffffff })); u.sun.position.set(4.6, 12, -34); S.add(u.sun); bake(S);
@@ -258,5 +315,5 @@ const THEME = {
   7: { n: '下雪', top: '#ccdce3', bot: '#feffff', sun: '#fffaf0', far: ['#dbe8ee', '#e8f2f7'], key: '#fbfdff', ki: 1, sky: '#feffff', gnd: '#c5d6de', hi: 1.05, snow: 1 },
   8: { n: '加班', top: '#4f6b83', bot: '#ebc6a7', sun: '#fff1c8', far: ['#748b9f', '#96a8b7'], key: '#ffe6cf', ki: .85, sky: '#e9e1db', gnd: '#8999a1', hi: .95, night: 1 },
 };
-return { V, PI, SP, R, HX, C, hs, std, mesh, group, tex, el, bx, look, makeGai, smell, ghost, fox, plate, banana, ringGirl, seal, cone, person, FOLK, car, street, THEME };
+return { V, PI, SP, R, HX, C, hs, std, mesh, group, tex, el, bx, look, makeGai, smell, ghost, fox, plate, banana, ringGirl, seal, cone, person, FOLK, car, street, THEME, houses, outline, suitor, maiden, wheel, gasket, coin, disk, cloud, face, bake, dyn, quiet, rr };
 })();
