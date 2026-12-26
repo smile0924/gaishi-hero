@@ -181,33 +181,19 @@ function car(k) {
   bake(b); g.b = b; return g;
 }
 
-/* ---------- 相親配對：各種形狀的蓋子和人孔框 ---------- */
-// 外框路徑。t 形狀、r 半徑、n 卡榫數、e 往外放大多少
-const NOTCH = .13;
-function outline(t, r, n = 0, e = 0) {
-  const P = [], N = 144, q = r + e, poly = (k, a0, R1, c) => { const f = Math.cos(PI / k), a = (th => { th = ((th - a0) % (2 * PI / k) + 2 * PI / k) % (2 * PI / k) - PI / k; return th }); return th => { const d = R1 * f / Math.cos(a(th)); return Math.min(d, R1 * c) } };
-  const F = { round: () => q, square: poly(4, 0, q * 1.36, .9), tri: poly(3, PI / 6 + PI / 3, q * 1.52, .82), hex: poly(6, 0, q * 1.12, .97), oval: th => { const a = q * 1.24, b = q * .74; return a * b / Math.hypot(b * Math.cos(th), a * Math.sin(th)) } }[t];
-  for (let i = 0; i < N; i++) { const th = i / N * PI * 2; let d = F(th); for (let k = 0; k < n; k++) { let g = Math.abs(((th - PI / 2 - k / n * PI * 2) % (2 * PI) + 3 * PI) % (2 * PI) - PI) * d; if (g < NOTCH + e) d += (NOTCH + e * .3) * 1.25 } P.push(new V.Vector2(Math.cos(th) * d, Math.sin(th) * d)) }
-  return P;
+/* ---------- 大彈射：從上面看的蓋哥、人孔框小姐 ---------- */
+// 臉另外裝在斜板上，正對鏡頭；蓋面跟其他款用同一張貼圖
+function puck(r) {
+  const g = group(), b = group(), ir = std('#29262c', .45, .5, { envMapIntensity: .8 }); g.add(b);
+  b.add(lathe([[0, -.2], [r - .05, -.2], [r, -.14], [r, .02], [r - .05, .06], [0, .06]], ir, 64)); const d = quiet(mesh(new V.CircleGeometry(r * .95, 56), std('#ffffff', .5, .35, { map: lidTop(), envMapIntensity: .55 }))); d.rotation.x = -PI / 2; d.position.y = .065; b.add(d); bake(b);
+  const h = group(); h.position.set(0, .3, -.02); h.rotation.x = -.95; g.add(h); g.F = face(h, .3, .34, .16, .06, ir, ir); g.F.mouth.visible = false;
+  const m = std('#c4164f', .7), st = std('#ffd9a0', .7), t = group(bx(m, .24, .15, .1, 0, 0, .02)); for (let i = 0; i < 6; i++) t.add(bx(i % 2 ? m : st, .2 + i * .03, .15, .05, 0, -.13 - i * .145, 0)); bake(t); t.position.set(0, .13, r * .2); t.rotation.x = -1.42; g.add(dyn(t)); g.b = b; g.head = h; g.tie = t; return g;
 }
-let tread; const treadTex = () => tread || (tread = tex(256, 256, (g, w) => { g.fillStyle = '#2b2930'; g.fillRect(0, 0, w, w); g.fillStyle = '#504b55'; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const x = 16 + i * 32, y = 16 + j * 32; (i + j) % 2 ? g.fillRect(x - 5, y - 14, 10, 28) : g.fillRect(x - 14, y - 5, 28, 10) } }, 1));
-const flat = (P, m, y) => { const g = new V.ShapeGeometry(new V.Shape(P)), a = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < a.count; i++) u.setXY(i, a.getX(i) * .5 + .5, a.getY(i) * .5 + .5); g.rotateX(-PI / 2); const q = quiet(mesh(g, m)); q.position.y = y; return q };
-const slab = (P, m, h, holes) => { const s = new V.Shape(P); if (holes) s.holes.push(new V.Path(holes)); const g = new V.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }); g.rotateX(-PI / 2); return mesh(g, m) };
-function suitor(t, r, n, tieCol) {
-  const g = group(), b = group(), ir = std('#29262c', .45, .5, { envMapIntensity: .8 }), P = outline(t, r, n); g.add(b);
-  const s = slab(P, ir, .24); s.position.y = -.2; b.add(s);
-  if (t === 'round' && !n) { const d = quiet(mesh(new V.CircleGeometry(r * .96, 56), std('#ffffff', .5, .35, { map: lidTop(), envMapIntensity: .55 }))); d.rotation.x = -PI / 2; d.position.y = .05; b.add(d) } else b.add(flat(outline(t, r * .93, n), std('#ffffff', .5, .35, { map: treadTex(), envMapIntensity: .55 }), .05));
-  const e = .2 + r * .13; g.F = face(b, e, e * 1.28, .05 + e, r * .08, ir, ir); g.F.mouth.visible = false;
-  if (tieCol) { const m = std(tieCol, .7), w = el(m, .19, .12, .07, -.17), v = el(m, .19, .12, .07, .17), k = el(m, .07, .08, .09), q = group(w, v, k); q.position.set(0, .16, r * .08 + e * 1.25); b.add(q) }
-  bake(b); g.b = b; return g;
-}
-function maiden(t, r, n, bowCol) {
-  const g = group(), rim = std('#eef3f3', .5), ir = std('#5d6a75', .5, .4, { envMapIntensity: .8 }), O = outline(t, r, n, .2), I = outline(t, r, n, .04);
-  const f = slab(O, rim, .12, I); f.position.y = .0; g.add(f); const f2 = slab(outline(t, r, n, .25), ir, .06, outline(t, r, n, .17)); g.add(f2);
-  const pit = flat(I, new V.MeshBasicMaterial({ color: C('#16283a') }), .012); g.add(pit);
-  const top = Math.max(...O.map(p => p.y)), h = group(); h.position.set(0, .3, -top - .2); h.rotation.x = -.9; g.add(h); const e = .17 + r * .07; g.F = face(h, e, e * 1.2, 0, 0, std('#f3b0bd', .6), dark, -1.35); g.F.mouth.material = std('#e0123c', .4); g.F.mouth.visible = false;
-  const pk = std(bowCol || '#e0607e', .5), w = group(el(pk, .2, .14, .08, -.17, .03), el(pk, .2, .14, .08, .17, -.03), el(pk, .07, .08, .1)); w.position.set(e * 2.6, e * 1.1, .02); w.rotation.z = -.35; h.add(w);
-  bake(g); g.head = h; g.top = top; return g;
+const loop = r => [...Array(72)].map((_, i) => new V.Vector2(Math.cos(i / 36 * PI) * r, Math.sin(i / 36 * PI) * r)), slab = (r, m, h, hole) => { const s = new V.Shape(loop(r)); s.holes.push(new V.Path(loop(hole))); const g = new V.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }); g.rotateX(-PI / 2); return mesh(g, m) };
+function maiden(r) {
+  const g = group(slab(r + .2, std('#eef3f3', .5), .12, r + .04), slab(r + .25, std('#5d6a75', .5, .4, { envMapIntensity: .8 }), .06, r + .17)), p = quiet(mesh(new V.CircleGeometry(r + .06, 48), new V.MeshBasicMaterial({ color: C('#16283a') }))); p.rotation.x = -PI / 2; p.position.y = .012; g.add(p);
+  const h = group(), e = .2 + r * .1; h.position.set(0, .34, -r * .35); h.rotation.x = -.95; g.add(h); g.F = face(h, e, e * 1.2, 0, 0, std('#f3b0bd', .6), dark, -1.35); g.F.mouth.material = std('#e0123c', .4);
+  const pk = std('#e0607e', .5), w = group(el(pk, .22, .16, .08, -.19, .03), el(pk, .22, .16, .08, .19, -.03), el(pk, .08, .09, .1)); w.position.set(e * 2.3, e * 1.3, .02); w.rotation.z = -.35; h.add(w); bake(g); g.head = h; return g;
 }
 
 /* ---------- 跑酷：立起來滾的蓋哥 ---------- */
@@ -315,5 +301,5 @@ const THEME = {
   7: { n: '下雪', top: '#ccdce3', bot: '#feffff', sun: '#fffaf0', far: ['#dbe8ee', '#e8f2f7'], key: '#fbfdff', ki: 1, sky: '#feffff', gnd: '#c5d6de', hi: 1.05, snow: 1 },
   8: { n: '加班', top: '#4f6b83', bot: '#ebc6a7', sun: '#fff1c8', far: ['#748b9f', '#96a8b7'], key: '#ffe6cf', ki: .85, sky: '#e9e1db', gnd: '#8999a1', hi: .95, night: 1 },
 };
-return { V, PI, SP, R, HX, C, hs, std, mesh, group, tex, el, bx, look, makeGai, smell, ghost, fox, plate, banana, ringGirl, seal, cone, person, FOLK, car, street, THEME, houses, outline, suitor, maiden, wheel, gasket, coin, disk, cloud, face, bake, dyn, quiet, rr };
+return { V, PI, SP, R, HX, C, hs, std, mesh, group, tex, el, bx, look, makeGai, smell, ghost, fox, plate, banana, ringGirl, seal, cone, person, FOLK, car, street, THEME, houses, puck, maiden, wheel, gasket, coin, disk, cloud, face, bake, dyn, quiet, rr };
 })();

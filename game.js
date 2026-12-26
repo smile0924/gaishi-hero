@@ -72,7 +72,7 @@ function layout() {
   const w = innerWidth, h = innerHeight; asp = w / h; ren.setPixelRatio(Math.min(devicePixelRatio || 1, w * h > 1.4e6 ? 1.5 : 2) * qual); ren.setSize(w, h, false); cam.aspect = asp; Hh = Math.max(h < 430 ? 11.4 : 13.4, 11.7 / asp); cam.updateProjectionMatrix();
   edge = Hh * asp / 2; const f = asp < .8 ? .47 : .52; Fst = f; depth = Math.max(4.4, (1 - f) * Hh - 1.7); U.waters.forEach(q => q.position.y = -depth); if (mini && mini.layout) mini.layout();
 }
-let camF = .5, shake = 0, camX = 0, mini = null, vcam = cam; // mini：正在玩的小遊戲（相親、跑酷、疊槓片）
+let camF = .5, shake = 0, camX = 0, mini = null, vcam = cam; // mini：正在玩的小遊戲（彈射、跑酷、疊槓片）
 function camera(dt) { const f = mode === 'title' ? (asp < .8 ? .43 : .5) : Fst; camF = mix(camF, f, 1 - Math.exp(-dt * 5)); camX = mix(camX, calm ? 0 : gai.position.x * .07, 1 - Math.exp(-dt * 4)); const d = Hh / 2 / Math.tan(12 * PI / 180), e = 9.5 * PI / 180, y = (camF - .5) * Hh, s = calm ? 0 : shake; cam.position.set(camX + rnd(-s, s), y + d * Math.sin(e) + rnd(-s, s), d * Math.cos(e)); cam.lookAt(camX * .6, y, 0); shake = Math.max(0, shake - dt * 1.4) }
 addEventListener('resize', layout);
 const proj = (x, y, z = .5) => { PV.set(x, y, z).project(vcam); return [(PV.x + 1) / 2 * innerWidth, (1 - PV.y) / 2 * innerHeight] };
@@ -276,7 +276,7 @@ const openTo = () => { let d = 1; while (d < 7 && save.star[d]) d++; return d };
 // 首頁：選遊戲。背景是蓋哥自己在守洞
 const HUB = [
   { id: 'hole', p: 'gai', t: '蓋哥守洞口', d: '三個洞，只有一塊蓋子', rec: () => { const n = [1, 2, 3, 4, 5, 6, 7].reduce((a, d) => a + (save.star[d] || 0), 0); return n && `★ ${n}／21` }, go: () => pick2('hole') },
-  { id: 'pair', p: 'ring', t: '蓋哥相親配對', d: '幫每塊蓋子找到對的框', rec: () => { const n = Object.values(save.pair || {}).reduce((a, b) => a + b, 0); return n && `★ ${n}／30` }, go: () => pick2('pair') },
+  { id: 'shot', p: 'boss', t: '蓋哥大彈射', d: '往後拉，撞飛整巷妖怪', rec: () => { const n = Object.values(save.shot || {}).reduce((a, b) => a + b, 0); return n ? `★ ${n}／30` : save.best.shot && `撞飛 ${save.best.shot} 隻` }, go: () => pick2('shot') },
   { id: 'run', p: 'banana', t: '蓋哥街頭跑酷', d: '跳過香蕉皮，看滾多遠', rec: () => save.best.run && `最遠 ${save.best.run.toLocaleString()} 公尺`, go: () => open('run') },
   { id: 'stack', p: 'p100', t: '健身房疊槓片', d: '抓準時機，看能疊多高', rec: () => save.best.stack && `最高 ${save.best.stack} 層`, go: () => open('stack') },
 ];
@@ -291,8 +291,8 @@ function pick2(id) {
   picked = id; show('pick'); const cell = (n, cls, off, lab, txt, st, al) => `<button data-d="${n}" ${off ? 'disabled' : ''} class="${cls}" aria-label="${al}"><i>${lab}</i>${txt}<span class="st">${st}</span></button>`;
   if (id === 'hole') { const o = openTo(); $('pt').textContent = '蓋哥守洞口'; $('pp').textContent = '點哪個洞，蓋哥就跳過去蓋住。'; $('start').textContent = save.star[7] ? '再上一天班' : o === 1 ? '開始上班' : `上班第 ${o} 天：${DAYS[o].t}`; START = () => brief(save.star[7] ? 7 : openTo());
     $('days').className = 'g8'; $('days').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map(d => cell(d, d === o && !save.star[7] ? 'now' : '', d < 8 && d > o, d < 8 ? d : '加', d < 8 ? DN[d - 1] : '加班', d < 8 ? stars(save.star[d] || 0) : save.best[8] ? save.best[8].toLocaleString() : '', d < 8 ? '第 ' + d + ' 天 ' + DAYS[d].t : '加班模式')).join('') }
-  else { const L = KIT.games.pair.LV, S = save.pair || {}; let o = 1; while (o < L.length && S[o]) o++; const all = S[L.length]; $('pt').textContent = '蓋哥相親配對'; $('pp').textContent = '把蓋子拖到形狀、大小都對的人孔框上。'; $('start').textContent = all ? '再辦一場大型相親' : o === 1 ? '開始相親' : `第 ${o} 場：${L[o - 1].t}`; START = () => open('pair', all ? L.length : o);
-    $('days').className = 'g5'; $('days').innerHTML = L.map((l, i) => cell(i + 1, i + 1 === o && !all ? 'now' : '', i + 1 > o, i + 1, l.s, stars(S[i + 1] || 0), '第 ' + (i + 1) + ' 場 ' + l.t)).join('') }
+  else { const { LV: L, END } = KIT.games.shot, S = save.shot || {}; let o = 1; while (o < L.length && S[o]) o++; const all = S[L.length], b = save.best.shot; $('pt').textContent = '蓋哥大彈射'; $('pp').textContent = '往後拉、放手，把妖怪撞飛。'; $('start').textContent = all ? '挑戰加班模式' : o === 1 ? '開始彈射' : `第 ${o} 關：${L[o - 1].t}`; START = () => open('shot', all ? END : o);
+    $('days').className = 'g6'; $('days').innerHTML = L.map((l, i) => cell(i + 1, i + 1 === o && !all ? 'now' : '', i + 1 > o, i + 1, l.s, stars(S[i + 1] || 0), '第 ' + (i + 1) + ' 關 ' + l.t)).join('') + cell(END, '', false, '加', '加班', b ? b + ' 隻' : '', '加班模式') }
 }
 let BGO, R1, R2;
 const dlgHtml = L => L.map(([p, n, k]) => `<div><img alt="${n}" src="${face(p)}"><p><small>${n}</small>${VOICE_T[k] || k}</p></div>`).join('');
@@ -355,7 +355,7 @@ const KIT = window.KIT = { games: {}, $,
 /* ================= 開機 ================= */
 window.GAME = { ren, sc, cam, key, // 測試用：不畫圖直接快轉
   sim(d, sec = 90, useBot = true, sl = 0) { slop = sl; const m = mode, b = bot; quiet = true; mode = 'play'; reset(d); bot = useBot; let n = 0; while (T < sec && ending < 2) { update(1 / 60); n++; if (L.kick) L.kick = 0; freeze = 0 } const r = { day: d, sec: +T.toFixed(1), score, bad: hits.length, maxC, tally: { ...tally }, hits: hits.slice(0, 6) }; quiet = false; slop = 0; mode = m; bot = b; reset(d); return r },
-  play(d) { brief(d); play() }, skip(t) { while (T < t) update(1 / 60) }, auto(v) { bot = v }, info: () => ({ mode, day, T, score, bad, combo, at: L.at, ending, n: E.length, paused, hits, depth, edge, qual, calls: ren.info.render.calls, tris: ren.info.render.triangles }), home, layout, reset, open, pick: pick2, get mini() { return mini }, unlock() { for (let i = 1; i < 8; i++) save.star[i] = 3; save.pair = {}; for (let i = 1; i <= 10; i++) save.pair[i] = 3; home() },
+  play(d) { brief(d); play() }, skip(t) { while (T < t) update(1 / 60) }, auto(v) { bot = v }, info: () => ({ mode, day, T, score, bad, combo, at: L.at, ending, n: E.length, paused, hits, depth, edge, qual, calls: ren.info.render.calls, tris: ren.info.render.triangles }), home, layout, reset, open, pick: pick2, get mini() { return mini }, unlock() { for (let i = 1; i < 8; i++) save.star[i] = 3; save.shot = {}; for (let i = 1; i <= 10; i++) save.shot[i] = 3; home() },
 };
 const F = document.fonts ? Promise.race([Promise.all([document.fonts.load('900 58px "Noto Sans TC"', '王發機械健身房婚友社水果行豆漿店面試中心冰果室客棧防臭式污水蓋正下KG0123456789'), document.fonts.load('900 58px "Noto Serif TC"', '蓋世英雄王發鑄鐵')]), new Promise(r => setTimeout(r, 2500))]).catch(() => {}) : Promise.resolve();
 F.then(() => document.readyState === 'loading' && new Promise(q => addEventListener('DOMContentLoaded', q))).then(() => { layout(); home(); camera(1); requestAnimationFrame(frame); $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 450) });
